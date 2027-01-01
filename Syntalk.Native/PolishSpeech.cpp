@@ -1815,7 +1815,7 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
         if (readCharacters) {
             // These glyphs have dictionary defaults for prose, but no name in historical RmS.
             constexpr std::string_view unnamedCharacters = "\x84\x89\x93\x99\xa9\xae\xb1\xb5";
-            if (first == '\\' && !externalDictionary) {
+            if (first == '\\' && (!externalDictionary || dictionary->lookup(text.substr(0, 1)).empty())) {
                 if (options.readPunctuation && !options.symbolsProcessed) {
                     words.push_back({{commaPause}});
                     words.push_back(makeWord(builtinPunctuationName(first)));
@@ -2325,11 +2325,8 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                         deferredReplacement = true;
                     }
                 }
-            } else if ((!inReplacement || finalSign) && (spell || (needsSpelling(token) &&
-                    // A dictionary can activate isolated consonant names even
-                    // with abbreviation conversion disabled (FUN_1001a440).
-                    (token.size() == 1 ? externalDictionary || (options.convertAbbreviations && first < 0x80) :
-                        options.convertAbbreviations)))) {
+            } else if ((!inReplacement || finalSign) && options.convertAbbreviations &&
+                    (spell || (first < 0x80 && needsSpelling(token)))) {
                 words.push_back({{commaPause}, false, PolishWordMode::spelled});
                 for (const char letter : token) {
                     const auto lower = lowerPolish(static_cast<unsigned char>(letter));
@@ -2634,7 +2631,7 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                 words.push_back(std::move(word));
             } else if (inReplacement && !queuedReplacement) {
                 break;
-            } else if (externalDictionary && first < 0x80) {
+            } else if (externalDictionary && first < 0x80 && first != '\\') {
                 words.push_back({{commaPause}});
             } else if (plans) {
                 // Unnamed CP1250 bytes keep a source record even when the

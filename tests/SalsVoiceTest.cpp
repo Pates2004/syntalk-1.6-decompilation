@@ -1385,7 +1385,7 @@ int main(int argc, char** argv)
                 require(render("xyzzy", 99, {}, cut, &expansions) && count == 17648 && markers.front().second == 0,
                     "An internal hyphen leaves the first word marker intact");
             }
-            const syntalk::PolishDictionary conversions("zlnine\t1.2.3.4\nzltwentyfour\t:-)\n"
+            const syntalk::PolishDictionary conversions("zlnine\t1.2.3.4\nzltwentyfour\t:-)\nzltwentyeight\t\\Mrk=4\\ Ala\n"
                 "zleight\t10.12.2024\nzlone\tala 12\nzltwentyone\tiyiyiyiyiy\nzqad\tb-\nzqam\t(Ala)\n");
             const auto checkExpansion = [&](std::string_view text, const syntalk::PolishSpeechOptions& options,
                     std::size_t samples, std::uint32_t hash, const decltype(markers)& expected) {
@@ -1422,6 +1422,14 @@ int main(int argc, char** argv)
                 {{0, 0}, {3, 7338}, {4, 7338}, {4, 11738}, {4, 17867}, {8, 23803}, {9, 23803}});
             checkExpansion("Ala zqam Ola.", {}, 27346, 0x75d897a0,
                 {{0, 0}, {3, 6932}, {4, 6932}, {4, 10004}, {8, 20008}, {9, 20008}});
+            checkExpansion("Ala \\RmW=1\\\\Pit=230\\\\ zltwentyeight Ola.", {}, 19464, 0x2d0e05d7,
+                {{0, 0}, {20, 8468}, {21, 8468}, {22, 8468}, {22, 8468}, {35, 14359}, {36, 14359}});
+            checkExpansion("Ala \\RmS=1\\ \\ \\RmS=0\\ Ola.", {}, 44202, 0x89120d5e,
+                {{0, 0}, {3, 6932}, {11, 6932}, {13, 21130}, {21, 36864}, {22, 36864}});
+            checkExpansion("Ala b Ola.", plain, 18262, 0xede1aa70,
+                {{0, 0}, {3, 6932}, {4, 6932}, {5, 10924}, {6, 10924}});
+            checkExpansion("Ala \x9c Ola.", {}, 18232, 0xeadca92d,
+                {{0, 0}, {3, 6932}, {4, 6932}, {5, 10894}, {6, 10894}});
             for (const std::string_view text : {"Ala\x82 Ola.", "Ala\x85 Ola.", "Ala\xad Ola.", "Ala\xe9 Ola."}) {
                 require(render(text, 99) && count == 15806 &&
                     markers == decltype(markers){{0, 0}, {3, 8468}, {4, 8468}, {5, 8468}},
