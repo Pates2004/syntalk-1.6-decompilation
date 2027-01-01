@@ -2,9 +2,9 @@
 
 To niezależny projekt odtworzenia polskiego syntezatora mowy SynTalk firmy Neurosoft. Na podstawie analizy starej biblioteki x86 i porównań z jej wyjściem powstał silnik w C++20. Działa samodzielnie, w SAPI 5 i w dodatku NVDA. Obie integracje umożliwiają osobną regulację szybkości i wysokości głosu.
 
-W testach rdzenia x86 i x64 wszystkie 1064 porównania PCM z wersją 1.6.0.8 dały taki sam wynik. W 326 próbach sprawdzono również kolejność jednostek głosu i zdarzeń. Celem jest zgodność 1:1, a wynik dotyczy sprawdzonych przypadków. Przy długich ułamkach port wybiera bezpieczny odczyt. Regulowana intonacja to rozszerzenie portu.
+W trybie historycznym port odtwarza wymowę, próbki dźwięku i kolejność zdarzeń SynTalk 1.6.0.8. [Wyniki porównań](#zgodność-z-oryginałem) opisują sprawdzone przypadki i znane różnice. Regulowana intonacja to rozszerzenie portu.
 
-Repozytorium zawiera kod, testy i skrypty budowania. Do syntezy i przygotowania pakietów potrzebujesz danych głosu z własnej kopii SynTalk. Prawa do oryginalnego programu i jego danych należą do ich uprawnionych właścicieli.
+Repozytorium zawiera kod, testy i skrypty budowania. Do syntezy i przygotowania pakietów potrzebujesz [banków głosu i słownika](#pochodzenie-składników) z własnej kopii SynTalk. [Wydania na GitHubie](https://github.com/Pates2004/syntalk-1.6-decompilation/releases) zawierają archiwa źródeł.
 
 ## Instalacja
 
@@ -55,7 +55,7 @@ cmake -S Syntalk.Native -B build/x86 -A Win32
 cmake --build build/x86 --config Release
 ```
 
-Do testów i pakowania umieść pliki `pln_11.als`, `pln_22.als` i oryginalny `client.exp` z wersji 1.6.0.8 w `Syntalk.LegacyHost/runtime`. Samym testom możesz wskazać inny katalog przez `-DSYNTALK_RUNTIME_DIR=<ścieżka>` przy konfiguracji CMake. Testy korzystają z oryginalnego słownika. Pakiety budują polski wariant z regułami z `packaging/polish-overrides.txt`.
+Do testów i pakowania utwórz katalog `Syntalk.LegacyHost/runtime` i umieść w nim pliki `pln_11.als`, `pln_22.als` i oryginalny `client.exp` z wersji 1.6.0.8. Samym testom możesz wskazać inny katalog przez `-DSYNTALK_RUNTIME_DIR=<ścieżka>` przy konfiguracji CMake. Testy korzystają z oryginalnego słownika. Pakiety budują polski wariant z regułami z `packaging/polish-overrides.txt`.
 
 ```powershell
 ctest --test-dir build/x64 -C Release --output-on-failure
@@ -72,6 +72,12 @@ Na czystej kopii projektu poniższe polecenia przygotują pliki w `installfiles`
 Skrypt `Build-Installer.ps1` buduje oba instalatory SAPI 5 przy użyciu SDK .NET 10, Inno Setup 6, CMake, Visual C++ i PowerShella. Sprawdza sumy kontrolne instalatorów .NET i źródeł Sonic. Skrypt `Build-Package.ps1` buduje pliki do testów w centralnym katalogu roboczym.
 
 Dodatek NVDA buduje niezależny skrypt `Build-NvdaAddon.ps1`. Potrzebuje CMake oraz Visual C++ z obsługą x86 i x64.
+
+Gotowy dodatek możesz sprawdzić w Pythonie 3.13 bez uruchamiania NVDA. Test rozpakowuje paczkę do katalogu tymczasowego, sprawdza obie architektury bibliotek i uruchamia syntezę w architekturze interpretera. Poniższe polecenie dotyczy wersji 1.6.132.
+
+```powershell
+py -3.13 -B -X utf8 tests/Verify-NvdaBundle.py installfiles/SynTalk-1.6.132.nvda-addon .
+```
 
 Test syntezy dla obu architektur uruchamia `tests\SmokeTest-All.ps1` w PowerShellu x64. Test potrzebuje .NET 10 w obu architekturach. Opcjonalny argument `-EventProbeDirectory` wskazuje katalog sond `x64.exe` i `x32.exe` zbudowanych z `tests\Sapi5-Events.cpp` przy użyciu Visual C++ i bibliotek Windows SDK `sapi.lib`, `ole32.lib`, `oleaut32.lib`, `uuid.lib`.
 
@@ -141,8 +147,28 @@ W tekście przekazanym bezpośrednio do silnika działają dawne znaczniki SynTa
 
 W SAPI 5 polecenie `\Wav="dzwonek.wav"\` wstawia nagranie w trakcie mowy. Włącz **Odtwarzaj nagrania Wav** na karcie **Głos** i umieść plik w `Settings\Audio` danej instalacji. Podaj samą nazwę pliku. Obsługiwane są WAV PCM 8- i 16-bit oraz AU μ-law mono. Do normalnego odtwarzania użyj nagrania mono 22050 Hz. SynTalk odczytuje próbki bez zmiany częstotliwości, a kanały WAV interpretuje kolejno jako próbki mono. Historyczne pliki ALOF, SWAV, SALS i SALU wstawiają zawartość pierwszego bloku danych jako próbki. Mowa trwa dalej, jeśli nagrania brakuje lub jego format jest nieobsługiwany.
 
-Opcja CMake `SYNTALK_REFERENCE_DIR` wskazuje lokalny katalog z oryginalnymi próbkami PCM i śladami jednostek, aby CTest porównał próbkę po próbce obie implementacje.
+## Zgodność z oryginałem
+
+Wyniki dla [v0.1.3](https://github.com/Pates2004/syntalk-1.6-decompilation/releases/tag/v0.1.3) dotyczą każdej architektury osobno. W pierwszych trzech grupach punktem odniesienia był SynTalk 1.6.0.8. Dwie ostatnie sprawdzają spójność samego portu. Zakresy prób częściowo się pokrywają.
+
+| Porównanie | x86 | x64 |
+| --- | ---: | ---: |
+| Próbki PCM przy ustawieniach historycznych | 1064/1064 | 1064/1064 |
+| PCM, kolejność jednostek głosu i zdarzeń | 326/326 | 326/326 |
+| PCM i zdarzenia przy granicy 2048 kroków parsera | 128/128 | 128/128 |
+| Podział tekstu wokół poleceń względem pełnej wypowiedzi | 2032/2032 | 2032/2032 |
+| Długość i odcisk PCM przy podawaniu po bajcie, z odbiornikiem zdarzeń i bez niego | 632/632 | 632/632 |
+
+Podstawowy test `sals_voice` z [instrukcji budowania](#budowanie-i-test) wystarczy do sprawdzenia rdzenia z własnymi bankami i słownikiem. Aby dodatkowo porównać próbki z oryginałem, ustaw `SYNTALK_REFERENCE_DIR` przy konfiguracji CMake. Test `sals_reference` odczytuje z tego katalogu `OriginalFullUnits.pcm` oraz pary plików `*-unit-plan.txt` i `*-sentence.pcm` dla ośmiu przykładów z funkcji `checkSentencePlans` w [SalsVoiceTest.cpp](tests/SalsVoiceTest.cpp). Pełne serie z tabeli korzystały też z lokalnych narzędzi porównawczych i nagrań wzorcowych.
+
+Wyniki potwierdzają zgodność 1:1 w tych próbach. Przy długich ułamkach port chroni przed awarią oryginału. W SAPI 5 i NVDA osobna regulacja tempa i wysokości, dodatkowa intonacja oraz polski słownik mogą zmieniać wynik syntezy.
+
+Dodatek 1.6.132 sprawdzono z modułami NVDA 2026.3.2 i 2026.3.3 poza działającym czytnikiem. W obu wersjach przeszło 680 prób podziału akapitów, 29 porównań PCM oraz sprawdzenie interpunkcji, intonacji i kultowego dzwonienia. Próby korzystały z bufora PCM zamiast urządzenia audio.
 
 ## Pochodzenie składników
 
-Dane głosu i słownik referencyjny pochodzą z instalatora SynTalk. Skrypt `packaging/Copy-PolishDictionary.ps1` przygotowuje wspólny słownik pakietów w formacie `client.exp`. Ogranicza wpisy do polskiej wymowy i dodaje literowanie wybranych skrótów. Jeśli istnieje lokalny plik `Syntalk.Native/polish-dictionary.txt`, skrypt korzysta z niego w pierwszej kolejności. Informacje o Sonic znajdują się w [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- **Port SynTalk** powstał w wyniku dekompilacji i analizy biblioteki x86 firmy Neurosoft. W repozytorium są źródła rdzenia C++20, integracji SAPI 5, panelu ustawień, sterownika NVDA, narzędzia porównawczego i testów.
+- **Dane głosu i słownik** pochodzą z instalatora SynTalk 1.6.0.8. Oryginalne biblioteki, banki głosu, słownik i gotowe pakiety pozostają poza repozytorium. Prawa do oryginalnego programu i danych należą do ich właścicieli.
+- **Słownik pakietów** przygotowuje lokalnie [Copy-PolishDictionary.ps1](packaging/Copy-PolishDictionary.ps1). Skrypt ogranicza wpisy do polskiej wymowy i dodaje literowanie wybranych skrótów. Jeśli istnieje lokalny plik `Syntalk.Native/polish-dictionary.txt`, korzysta z niego w pierwszej kolejności.
+- **Oryginalne biblioteki** `SynTalk.dll` i `SPEECH.DLL` służą do porównań przez [Syntalk.LegacyHost](Syntalk.LegacyHost/Program.cs). Rdzeń, SAPI 5 i dodatek NVDA korzystają z portu C++.
+- **Sonic** odpowiada za regulację tempa i wysokości. [Build-Sonic.ps1](packaging/Build-Sonic.ps1) pobiera określoną wersję źródeł i sprawdza ich sumy. Informacje o pochodzeniu i licencji Sonic znajdują się w [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
