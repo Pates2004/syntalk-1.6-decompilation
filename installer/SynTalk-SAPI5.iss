@@ -1,4 +1,4 @@
-#define ReleaseVersion "1.4.136"
+#define ReleaseVersion "1.4.137"
 #define VoiceClsid "{{D5A5A8B1-3B18-46E7-8BF3-59FE39F7C5CB}"
 #define TokenRoot "SOFTWARE\Microsoft\Speech\Voices\Tokens\"
 #define RuntimeX86 "windowsdesktop-runtime-10.0.16-win-x86.exe"

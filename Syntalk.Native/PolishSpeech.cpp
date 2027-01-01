@@ -3809,7 +3809,13 @@ bool streamPolishPhrase(std::span<const SalsVoice> voices, std::string_view text
             // A separator closes the plan even if its suffix runs into the next
             // fragment. Only an implicit end of input can leave the plan open.
             const bool insideReplacement = plan.replacementStart < spokenLength && planState.completeTokensAcrossFragments;
-            const bool incomplete = plan.wordEnd > spokenWords || (!insideReplacement && boundary > spokenLength) ||
+            // A control starting before the cut can use the last parser step
+            // and finish in the preview. Its plan is already closed, even if
+            // the caller still has to supply the remaining bytes of the tag.
+            const bool closedAtLimit = plan.iterationLimit && boundary > spokenLength &&
+                boundary - spokenLength <= planState.consumedLookaheadAtCut;
+            const bool incomplete = plan.wordEnd > spokenWords ||
+                (!insideReplacement && !closedAtLimit && boundary > spokenLength) ||
                 (plan.endOfInput && options.continuesUtterance && !planState.endsInput);
             while (!discard && start < end) {
                 const auto initialBytes = std::exchange(carriedBytes, 0u);

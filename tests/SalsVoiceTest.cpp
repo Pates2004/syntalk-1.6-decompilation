@@ -2103,6 +2103,13 @@ int main(int argc, char** argv)
                 };
                 require(render(step) == render(text.size()), "A split token changed PCM or destination markers");
             };
+            // The bookmark and the spaces occupy all but the last parser step.
+            // Pau=0 must not discard the next plan if the cut is inside the tag.
+            for (const std::size_t spaces : {2045, 2046, 2047}) {
+                for (const std::size_t cut : {2058, 2059, 2064, 2065}) {
+                    checkSplit(" ", spaces, 192, cut, false, "Ala. \\Mrk=4\\", "\\Pau=0\\ Ala.");
+                }
+            }
             const syntalk::PolishDictionary expansions("zlone\t!\nzlfour\t!!\nzlsixteen\tala. ola, kot\n"
                 "zltwentynine\tala \t ma . ola wraz z kotem\n");
             checkSplit("zlone", 5, 512, 1, false, "W ", "?", {}, &expansions);
