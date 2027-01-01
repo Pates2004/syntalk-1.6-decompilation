@@ -1,0 +1,12 @@
+LIBRARY SynTalkSonic
+EXPORTS
+    sonicCreateStream
+    sonicDestroyStream
+    sonicSetSpeed
+    sonicSetPitch
+    sonicSetQuality
+    sonicSetVolume
+    sonicWriteShortToStream
+    sonicReadShortFromStream
+    sonicFlushStream
+    sonicShiftVoicedRegion

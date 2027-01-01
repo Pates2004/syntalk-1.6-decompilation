@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PlatformTarget>x86</PlatformTarget>
+    <NETCoreSdkRuntimeIdentifier>win-x86</NETCoreSdkRuntimeIdentifier>
+    <AssemblyName>Syntalk.Sapi5Engine.x86</AssemblyName>
+    <RootNamespace>Syntalk.Sapi5Engine</RootNamespace>
+    <EnableComHosting>true</EnableComHosting>
+    <EnableRegFreeCom>true</EnableRegFreeCom>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Syntalk.Sapi5Engine\LinkedAudio.cs" Link="LinkedAudio.cs" />
+    <Compile Include="..\Syntalk.Sapi5Engine\NativeVoice.cs" Link="NativeVoice.cs" />
+    <Compile Include="..\Syntalk.Sapi5Engine\PolishPronunciation.cs" Link="PolishPronunciation.cs" />
+    <Compile Include="..\Syntalk.Sapi5Engine\Sapi5Interop.cs" Link="Sapi5Interop.cs" />
+    <Compile Include="..\Syntalk.Sapi5Engine\SonicStream.cs" Link="SonicStream.cs" />
+    <Compile Include="..\Syntalk.Sapi5Engine\SpeechSettings.cs" Link="SpeechSettings.cs" />
+    <Compile Include="..\Syntalk.Sapi5Engine\SyntalkSapi5Engine.cs" Link="SyntalkSapi5Engine.cs" />
+    <Compile Include="..\Syntalk.Sapi5Engine\WaveAudio.cs" Link="WaveAudio.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.Runtime.InteropServices.COM.LoadComponentInDefaultContext" Value="true" />
+  </ItemGroup>
+
+</Project>

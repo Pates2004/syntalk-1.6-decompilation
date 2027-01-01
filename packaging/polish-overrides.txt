@@ -1,0 +1,26 @@
+#	krzyżyk
+&	znak i
+×	razy
+÷	podzielone przez
+/	ukośnik
+\	ukośnik odwrotny
+©	\Alf=(p050)\ znak praw autorskich \Alf=(p050)\
+
+ascii	@literuj
+cpu	@literuj
+dvd	@literuj
+exe	@literuj
+gpu	@literuj
+hdd	@literuj
+hdmi	@literuj
+html	@literuj
+itd	@literuj
+itd.	@literuj
+itp	@literuj
+itp.	@literuj
+kb	@literuj
+nvda	@literuj
+pdf	@literuj
+ssd	@literuj
+usb	@literuj
+www	@literuj
