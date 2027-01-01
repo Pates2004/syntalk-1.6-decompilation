@@ -1385,6 +1385,43 @@ int main(int argc, char** argv)
                 require(render("xyzzy", 99, {}, cut, &expansions) && count == 17648 && markers.front().second == 0,
                     "An internal hyphen leaves the first word marker intact");
             }
+            const syntalk::PolishDictionary conversions("zlnine\t1.2.3.4\nzltwentyfour\t:-)\n"
+                "zleight\t10.12.2024\nzlone\tala 12\nzltwentyone\tiyiyiyiyiy\nzqad\tb-\nzqam\t(Ala)\n");
+            const auto checkExpansion = [&](std::string_view text, const syntalk::PolishSpeechOptions& options,
+                    std::size_t samples, std::uint32_t hash, const decltype(markers)& expected) {
+                const auto pcm = syntalk::synthesizePolishPhrase(std::span(&voice, 1), text, 160, &conversions, options);
+                require(pcm.size() == samples && appendPcmHash(2166136261u, pcm) == hash,
+                    "A dictionary expansion must use the active conversion settings");
+                for (const auto cut : {std::string_view::npos, std::size_t{1}, std::size_t{5}}) {
+                    require(render(text, 99, options, cut, &conversions) && count == samples && markers == expected,
+                        "A dictionary expansion must keep the original key's source position");
+                }
+            };
+            syntalk::PolishSpeechOptions plain;
+            plain.convertAddresses = plain.convertEmoticons = plain.convertAbbreviations = false;
+            checkExpansion("Ala zlnine Ola.", plain, 101622, 0x478c9f0b,
+                {{0, 0}, {3, 6932}, {4, 6932}, {4, 17876}, {4, 31496}, {4, 33032}, {4, 41166},
+                    {4, 54786}, {4, 56322}, {4, 64852}, {4, 78472}, {4, 80008}, {4, 91212}, {10, 94284}, {11, 94284}});
+            checkExpansion("Ala zltwentyfour Ola.", plain, 22148, 0xa2ee7df5,
+                {{0, 0}, {3, 7338}, {4, 7338}, {4, 11738}, {16, 14810}, {17, 14810}});
+            syntalk::PolishSpeechOptions calendar;
+            calendar.convertDates = false;
+            checkExpansion("Ala zleight Ola.", calendar, 133760, 0xd4e84cb0,
+                {{0, 0}, {3, 6932}, {4, 6932}, {4, 21376}, {4, 34996}, {4, 36532}, {4, 54166},
+                    {4, 67786}, {4, 69322}, {4, 123350}, {11, 126422}, {12, 126422}});
+            syntalk::PolishSpeechOptions raw;
+            raw.separateDigits = raw.readSeparators = raw.readPunctuation = true;
+            raw.repetitions = syntalk::PolishRepetitionReading::ordinary;
+            checkExpansion("Ala zlone Ola.", raw, 91290, 0x9ee09895,
+                {{0, 0}, {3, 7338}, {3, 11738}, {3, 25936}, {4, 31872}, {4, 38804}, {4, 57882},
+                    {9, 59418}, {9, 63818}, {9, 78016}, {10, 83952}});
+            checkExpansion("Ala zltwentyone Ola.", raw, 77234, 0x6acc78db,
+                {{0, 0}, {3, 7338}, {3, 11738}, {3, 26342}, {4, 30742},
+                    {15, 45362}, {15, 49762}, {15, 63960}, {16, 69896}});
+            checkExpansion("Ala zqad Ola.", {}, 31141, 0x9ddc4ce9,
+                {{0, 0}, {3, 7338}, {4, 7338}, {4, 11738}, {4, 17867}, {8, 23803}, {9, 23803}});
+            checkExpansion("Ala zqam Ola.", {}, 27346, 0x75d897a0,
+                {{0, 0}, {3, 6932}, {4, 6932}, {4, 10004}, {8, 20008}, {9, 20008}});
             for (const std::string_view text : {"Ala\x82 Ola.", "Ala\x85 Ola.", "Ala\xad Ola.", "Ala\xe9 Ola."}) {
                 require(render(text, 99) && count == 15806 &&
                     markers == decltype(markers){{0, 0}, {3, 8468}, {4, 8468}, {5, 8468}},

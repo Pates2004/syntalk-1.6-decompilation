@@ -1460,19 +1460,33 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
             text = endsInput ? std::string_view{} : sourceText.substr(end);
         };
         const auto appendReplacement = [&](std::string_view replacement, std::size_t after) {
+            // A dictionary entry is another input to the same converter.
+            // Keep the reading rules, but start a fresh token and never look
+            // up another dictionary entry while consuming the expansion.
+            PolishSpeechOptions expansionOptions;
+            expansionOptions.separateDigits = options.separateDigits;
+            expansionOptions.legacyDigitConversion = options.legacyDigitConversion;
+            expansionOptions.decimals = options.decimals;
+            expansionOptions.repetitions = options.repetitions;
+            expansionOptions.clock = options.clock;
+            expansionOptions.systemDate = options.systemDate;
+            expansionOptions.convertDates = options.convertDates;
+            expansionOptions.convertTimes = options.convertTimes;
+            expansionOptions.convertAbbreviations = options.convertAbbreviations;
+            expansionOptions.convertAddresses = options.convertAddresses;
+            expansionOptions.convertEmoticons = options.convertEmoticons;
+            expansionOptions.readPunctuation = options.readPunctuation && !options.symbolsProcessed;
+            expansionOptions.readSeparators = options.readSeparators && !options.symbolsProcessed;
             if (plans) {
                 const auto firstPlan = plans->boundaries.size();
                 // The built-in alphabet becomes available again when the
                 // parser has consumed the last byte of the expansion.
-                PolishSpeechOptions expansionOptions;
-                expansionOptions.readPunctuation = options.readPunctuation && !options.symbolsProcessed;
-                expansionOptions.readSeparators = options.readSeparators && !options.symbolsProcessed;
                 appendWords(voice, replacement, nullptr, words, true, expansionOptions, false, false, false, nullptr, nullptr,
                     std::string_view::npos, nullptr, plans, tokenStart + after);
                 for (auto& plan : std::span(plans->boundaries).subspan(firstPlan))
                     plan.replacementStart = tokenStart;
             } else {
-                appendWords(voice, replacement, nullptr, words, true);
+                appendWords(voice, replacement, nullptr, words, true, expansionOptions);
             }
         };
         const auto appendFraction = [&](const VulgarFraction& fraction, bool characterName) {
@@ -1875,12 +1889,6 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
             const auto used = appendInternetAddress(text, dictionary, words, options.symbolsProcessed,
                 groupClitics, tokenStart, historicalAddresses);
             if (used) {
-                if (queuedReplacement) {
-                    // The address is read from the expansion, but its source
-                    // markers all refer to the original dictionary key.
-                    for (auto& word : std::span(words).subspan(source.firstWord))
-                        word.markerOffset = std::string_view::npos;
-                }
                 source.trimTerminalMarks = false;
                 text.remove_prefix(used);
                 continue;
@@ -2123,7 +2131,7 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                 // have their own source marker at the beginning of the number.
                 if (options.separateDigits && word == "oraz") separateFraction = true;
                 words.back().suppressSourceMarker = !firstNumberWord && word != "kropka" && !separateFraction;
-                if (afterDecimalPoint) words.back().markerOffset = fractionOffset;
+                if (afterDecimalPoint && !queuedReplacement) words.back().markerOffset = fractionOffset;
                 firstNumberWord = word == "minus";
                 if (longInteger && word != "minus") words.push_back({{shortPause}});
                 if (separator == '.' && word == "kropka") {
@@ -2150,7 +2158,7 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                     end == text.size() || integerPeriod || attachedIntegerDot || bareComma ||
                     longInteger || beforeAdjacentDots) && !partialInteger) {
                 words.push_back({{parenthesisPause}});
-                if (afterDecimalPoint) words.back().markerOffset = fractionOffset;
+                if (afterDecimalPoint && !queuedReplacement) words.back().markerOffset = fractionOffset;
             }
             if (longInteger) {
                 if (partialInteger) {
@@ -2175,8 +2183,10 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                 else words.push_back({{sentencePause}, false, PolishWordMode::ordinary, true});
                 if (plans) {
                     // The number parser has already consumed the first dot.
-                    for (auto& word : std::span(words).subspan(punctuationStart))
-                        word.markerOffset = tokenStart + end + 1;
+                    if (!queuedReplacement) {
+                        for (auto& word : std::span(words).subspan(punctuationStart))
+                            word.markerOffset = tokenStart + end + 1;
+                    }
                     finishAtSeparator(tokenStart + end + 1);
                     abbreviationContext = contextAfterPlanSeparator(text);
                     continue;
@@ -2278,6 +2288,13 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                 spell = spell || lowercase;
             }
             if (token.size() == 1 && lowerPolish(first) == 0xf3) replacement = {};
+            // FUN_100193f0 returns the main input when a final sign flushes
+            // a pending word. Only then can FUN_1001a440 spell the word.
+            const bool finalSign = queuedReplacement && end + 1 == text.size() &&
+                std::string_view(".!?-").find(text[end]) != std::string_view::npos;
+            if (finalSign && options.convertAbbreviations && token.size() == 1 &&
+                    (first == 'W' || first == 'Z' || first == 'Y'))
+                spell = true;
             bool deferredReplacement = false;
             if (!replacement.empty()) {
                 const auto replacementStart = words.size();
@@ -2308,7 +2325,7 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                         deferredReplacement = true;
                     }
                 }
-            } else if (!inReplacement && (spell || (needsSpelling(token) &&
+            } else if ((!inReplacement || finalSign) && (spell || (needsSpelling(token) &&
                     // A dictionary can activate isolated consonant names even
                     // with abbreviation conversion disabled (FUN_1001a440).
                     (token.size() == 1 ? externalDictionary || (options.convertAbbreviations && first < 0x80) :
@@ -2381,7 +2398,7 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                 abbreviationContext = contextAfterPlanSeparator(text);
                 continue;
             }
-            if (queuedReplacement && text.size() == 1 && std::string_view(".!?").find(text.front()) != text.npos) {
+            if (finalSign) {
                 // At the end of a replacement the next byte belongs to the
                 // original input. The final mark only flushes the pending word.
                 text.remove_prefix(1);
@@ -2391,8 +2408,9 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
                 // FUN_1001a8b0 marks a continuation inside a replacement when
                 // the word was flushed by a delimiter other than a sentence end.
                 const bool sentenceEnd = std::string_view(".!?\n-").find(text.front()) != text.npos;
-                const bool firstSpace = text.front() == ' ' && tokenStart == 0;
-                if (!sentenceEnd && !firstSpace) words.back().suppressSourceMarker = true;
+                const bool firstSpace = tokenStart == 0 && text.front() == ' ';
+                const bool afterOpeningMark = tokenStart == 1 && sourceText.front() == '(' && text.front() != ' ';
+                if (!sentenceEnd && !firstSpace && !afterOpeningMark) words.back().suppressSourceMarker = true;
             }
         } else if (first == ' ') {
             const auto end = plans ? 1 : text.find_first_not_of(' ');
@@ -2432,6 +2450,7 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
             if (plans) {
                 Word space;
                 space.queueSpace = true;
+                space.suppressSourceMarker = queuedReplacement;
                 words.push_back(std::move(space));
             }
             text.remove_prefix(1);
@@ -2556,7 +2575,7 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
             const auto replacement = dictionary && options.useExternalDictionary &&
                 (!options.symbolsProcessed || writtenTimeSeparator) ?
                 dictionary->lookup(symbol) : std::string_view{};
-            const bool lastInExpansion = queuedReplacement && text.size() == 1 && sentenceEnd;
+            const bool lastInExpansion = queuedReplacement && text.size() == 1 && (sentenceEnd || first == '-');
             const bool readBuiltinName = replacement.empty() && (options.readPunctuation ||
                 (!externalDictionary && !inReplacement && first == '_')) && (!inReplacement || lastInExpansion);
             const auto builtinName = !options.symbolsProcessed && readBuiltinName ?
@@ -2625,8 +2644,8 @@ void appendWords(const SalsVoice& voice, std::string_view text, const PolishDict
             if (first == '\t' && words.size() == source.firstWord + 1 && words.back().units.size() == 1 &&
                 words.back().units.front() == commaPause)
                 words.back().layoutTab = true;
-            if (queuedReplacement && plans->trackMarkers && !sentenceEnd && first != '\t' && first != '-' &&
-                    words.size() > source.firstWord)
+            if (queuedReplacement && plans->trackMarkers && tokenStart != 0 && !sentenceEnd &&
+                    first != '\t' && first != '-' && words.size() > source.firstWord)
                 words.back().suppressSourceMarker = true;
             if (clauseEnd && spacedDash) {
                 words.push_back({{}, false, PolishWordMode::ordinary, false, '-'});

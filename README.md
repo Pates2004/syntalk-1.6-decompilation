@@ -85,6 +85,8 @@ Bibliotekę statyczną `syntalk_voice` można wywołać bez SAPI i NVDA przez `s
 
 W C++ wskaźnik `dictionary = nullptr` wyłącza słownik zewnętrzny. Nadal działają wbudowane nazwy znaków, rozpoznawanie adresów i powtórzeń. Do porównań z SynTalk 1.6.0.8 z włączonym słownikiem przekaż `PolishDictionary` z oryginalnego pliku `client.exp`.
 
+Rozwinięcia słownikowe korzystają z bieżących ustawień odczytu liczb, dat, godzin, adresów, emotikonów i powtórzeń. Na przykład wpis rozwijający skrót do `10.12.2024` respektuje ustawienie `convertDates`. W trybie historycznym znaczniki rozwinięcia wskazują pozycję klucza w tekście wejściowym.
+
 Domyślne `PolishSpeechOptions::decimals` w C++ odtwarza odczyt przecinka z SynTalk 1.6.0.8. Oryginał bierze pod uwagę osiem pierwszych cyfr po przecinku i podaje nazwę mianownika do sześciu miejsc. Przy liczniku przekraczającym 999 999 silnik wybiera bezpieczny odczyt pełnej wartości, ponieważ oryginał może wtedy ulec awarii. Ustawienie `PolishDecimalReading::fullPrecision` zachowuje wszystkie cyfry. Z tej opcji korzystają SAPI i NVDA.
 
 W C++ ustawienie `separateDigits = true` włącza historyczny tryb `ConvertNumber=No`. SynTalk nadal rozpoznaje daty, godziny, adresy i powtórzenia. W zapisie `2,42` czyta „dwa oraz cztery dwa”. Aby czytać zapis dosłownie, ustaw też `legacyDigitConversion = false`. Tak działają SAPI i NVDA.
